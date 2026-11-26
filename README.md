@@ -14,3 +14,43 @@ Ubuntu 24.04 LTS запущена в WSL2 на Windows.
 |---|---:|---|---|
 | srl1 | 65001 | 10.0.12.1/30 | 10.255.0.1/32 |
 | srl2 | 65002 | 10.0.12.2/30 | 10.255.0.2/32 |
+
+
+## Docker Engine в WSL2
+
+Проверено на Ubuntu 24.04.5 LTS (WSL2, amd64) с Docker Engine 29.10.1.
+Для дистрибутива Ubuntu-24.04 интеграция Docker Desktop выключена.
+
+### Установка на Ubuntu 24.04
+
+```bash
+sudo apt update
+sudo apt install -y ca-certificates curl
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+sudo tee /etc/apt/sources.list.d/docker.sources >/dev/null <<'EOF'
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: noble
+Components: stable
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+
+sudo apt update
+sudo apt install docker-ce docker-ce-cli containerd.io
+sudo systemctl enable --now docker
+hash -r
+```
+
+### Проверка
+
+```bash
+systemctl is-active docker
+sudo docker -H unix:///var/run/docker.sock info --format 'Engine={{.ServerVersion}} | OS={{.OperatingSystem}}'
+sudo docker -H unix:///var/run/docker.sock run --rm hello-world
+```
+
+При проверке служба вернула `active`, движок сообщил
+`Engine=29.10.1 | OS=Ubuntu 24.04.5 LTS`, а контейнер вывел `Hello from Docker!`.
