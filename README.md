@@ -1,4 +1,4 @@
-# Beeline Network Automation Lab
+# SR Linux NetOps Lab
 
 Цель проекта — поднять два маршрутизатора Nokia SR Linux в Containerlab,
 настроить между ними eBGP и собрать телеметрию для мониторинга в Grafana.
