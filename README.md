@@ -54,3 +54,12 @@ sudo docker -H unix:///var/run/docker.sock run --rm hello-world
 
 При проверке служба вернула `active`, движок сообщил
 `Engine=29.10.1 | OS=Ubuntu 24.04.5 LTS`, а контейнер вывел `Hello from Docker!`.
+
+
+## Запуск и проверка топологии
+
+Стенд проверен с Containerlab 0.83.0 и образом `ghcr.io/nokia/srlinux:25.10.1`.
+Команда запуска — `sudo containerlab deploy -t lab.clab.yml`.
+
+После запуска `srl1` видит `srl2` по LLDP на порту `ethernet-1/1`.
+На `srl2` тот же порт показывает соседа `srl1`.

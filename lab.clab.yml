@@ -1,0 +1,16 @@
+name: beeline
+
+topology:
+  kinds:
+    nokia_srlinux:
+      type: ixr-d2l
+      image: ghcr.io/nokia/srlinux:25.10.1
+
+  nodes:
+    srl1:
+      kind: nokia_srlinux
+    srl2:
+      kind: nokia_srlinux
+
+  links:
+    - endpoints: ["srl1:ethernet-1/1", "srl2:ethernet-1/1"]
