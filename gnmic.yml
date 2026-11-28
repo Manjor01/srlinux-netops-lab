@@ -1,0 +1,21 @@
+username: admin
+tls-ca: /lab-ca.pem
+
+targets:
+  srl1:
+    address: "${SRL1_MGMT}:57400"
+  srl2:
+    address: "${SRL2_MGMT}:57400"
+
+subscriptions:
+  transit-interface:
+    mode: stream
+    stream-mode: sample
+    sample-interval: 10s
+    encoding: json_ietf
+    paths:
+      - "/interface[name=ethernet-1/1]/oper-state"
+      - "/interface[name=ethernet-1/1]/statistics/in-octets"
+      - "/interface[name=ethernet-1/1]/statistics/out-octets"
+      - "/interface[name=ethernet-1/1]/statistics/in-error-packets"
+      - "/interface[name=ethernet-1/1]/statistics/out-error-packets"
