@@ -19,3 +19,10 @@ subscriptions:
       - "/interface[name=ethernet-1/1]/statistics/out-octets"
       - "/interface[name=ethernet-1/1]/statistics/in-error-packets"
       - "/interface[name=ethernet-1/1]/statistics/out-error-packets"
+  bgp-neighbors:
+    mode: stream
+    stream-mode: sample
+    sample-interval: 10s
+    encoding: json_ietf
+    paths:
+      - "/network-instance[name=default]/protocols/bgp/neighbor[peer-address=*]/session-state"
