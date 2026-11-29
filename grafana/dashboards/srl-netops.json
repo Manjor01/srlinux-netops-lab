@@ -1,0 +1,36 @@
+{
+  "apiVersion": "dashboard.grafana.app/v1",
+  "kind": "Dashboard",
+  "metadata": { "name": "srl-netops" },
+  "spec": {
+    "title": "SR Linux NetOps Lab",
+    "schemaVersion": 42,
+    "time": { "from": "now-15m", "to": "now" },
+    "refresh": "10s",
+    "panels": [
+      {
+        "id": 1,
+        "type": "timeseries",
+        "title": "Трафик на ethernet-1/1",
+        "gridPos": { "x": 0, "y": 0, "w": 24, "h": 9 },
+        "datasource": { "type": "prometheus", "uid": "beeline-prometheus" },
+        "fieldConfig": {
+          "defaults": { "unit": "bps", "min": 0 },
+          "overrides": []
+        },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "rate(srl_srl_nokia_interfaces_interface_statistics_in_octets{job=\"gnmic\",interface_name=\"ethernet-1/1\"}[1m]) * 8",
+            "legendFormat": "{{source}} RX"
+          },
+          {
+            "refId": "B",
+            "expr": "rate(srl_srl_nokia_interfaces_interface_statistics_out_octets{job=\"gnmic\",interface_name=\"ethernet-1/1\"}[1m]) * 8",
+            "legendFormat": "{{source}} TX"
+          }
+        ]
+      }
+    ]
+  }
+}

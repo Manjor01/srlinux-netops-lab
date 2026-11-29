@@ -1,0 +1,9 @@
+apiVersion: 1
+
+providers:
+  - name: beeline
+    type: file
+    folder: Beeline
+    updateIntervalSeconds: 15
+    options:
+      path: /etc/grafana/dashboards
