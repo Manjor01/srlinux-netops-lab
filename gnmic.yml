@@ -19,6 +19,7 @@ subscriptions:
       - "/interface[name=ethernet-1/1]/statistics/out-octets"
       - "/interface[name=ethernet-1/1]/statistics/in-error-packets"
       - "/interface[name=ethernet-1/1]/statistics/out-error-packets"
+
   bgp-neighbors:
     mode: stream
     stream-mode: sample
@@ -26,3 +27,21 @@ subscriptions:
     encoding: json_ietf
     paths:
       - "/network-instance[name=default]/protocols/bgp/neighbor[peer-address=*]/session-state"
+
+  node-resources:
+    mode: stream
+    stream-mode: sample
+    sample-interval: 10s
+    encoding: json_ietf
+    paths:
+      - "/platform/control[slot=*]/cpu[index=all]/total/instant"
+      - "/platform/control[slot=*]/memory/utilization"
+
+
+outputs:
+  prom-export:
+    type: prometheus
+    listen: ":9804"
+    path: /metrics
+    metric-prefix: srl
+    strings-as-labels: true
