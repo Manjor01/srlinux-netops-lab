@@ -63,3 +63,13 @@ sudo docker -H unix:///var/run/docker.sock run --rm hello-world
 
 После запуска `srl1` видит `srl2` по LLDP на порту `ethernet-1/1`.
 На `srl2` тот же порт показывает соседа `srl1`.
+
+
+## Проверка алертов
+
+При отключении `ethernet-1/1` на `srl1` оба маршрутизатора сообщили о падении линка.
+В Prometheus сработали `SRLinuxInterfaceDown` и `SRLinuxBGPNotEstablished`.
+Для BGP настроена выдержка 30 секунд. После отката командой
+`tools system configuration confirmed-reject` оба правила вернулись в `Inactive`.
+
+![Срабатывание алертов интерфейса и BGP на обоих узлах](docs/screenshots/alerts-firing.png)
