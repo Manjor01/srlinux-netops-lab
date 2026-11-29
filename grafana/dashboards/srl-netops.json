@@ -9,6 +9,62 @@
     "refresh": "10s",
     "panels": [
       {
+        "id": 2,
+        "type": "stat",
+        "title": "Состояние порта ethernet-1/1",
+        "gridPos": { "x": 0, "y": 9, "w": 12, "h": 5 },
+        "datasource": { "type": "prometheus", "uid": "beeline-prometheus" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "srl_srl_nokia_interfaces_interface_oper_state{job=\"gnmic\",interface_name=\"ethernet-1/1\"} and on (source, interface_name) (count by (source, interface_name) (srl_srl_nokia_interfaces_interface_oper_state{job=\"gnmic\",interface_name=\"ethernet-1/1\"}) == 1)",
+            "legendFormat": "{{source}} — {{oper_state}}",
+            "instant": true,
+            "range": false
+          },
+          {
+            "refId": "B",
+            "expr": "count by (source, interface_name) (srl_srl_nokia_interfaces_interface_oper_state{job=\"gnmic\",interface_name=\"ethernet-1/1\"}) > 1",
+            "legendFormat": "{{source}} — состояние уточняется",
+            "instant": true,
+            "range": false
+          }
+        ],
+        "options": {
+          "textMode": "name",
+          "colorMode": "none",
+          "graphMode": "none"
+        }
+      },
+      {
+        "id": 3,
+        "type": "stat",
+        "title": "Состояние eBGP-сессии",
+        "gridPos": { "x": 12, "y": 9, "w": 12, "h": 5 },
+        "datasource": { "type": "prometheus", "uid": "beeline-prometheus" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "srl_srl_nokia_network_instance_network_instance_protocols_srl_nokia_bgp_bgp_neighbor_session_state{job=\"gnmic\",network_instance_name=\"default\"} and on (source, neighbor_peer_address) (count by (source, neighbor_peer_address) (srl_srl_nokia_network_instance_network_instance_protocols_srl_nokia_bgp_bgp_neighbor_session_state{job=\"gnmic\",network_instance_name=\"default\"}) == 1)",
+            "legendFormat": "{{source}} → {{neighbor_peer_address}} — {{session_state}}",
+            "instant": true,
+            "range": false
+          },
+          {
+            "refId": "B",
+            "expr": "count by (source, neighbor_peer_address) (srl_srl_nokia_network_instance_network_instance_protocols_srl_nokia_bgp_bgp_neighbor_session_state{job=\"gnmic\",network_instance_name=\"default\"}) > 1",
+            "legendFormat": "{{source}} → {{neighbor_peer_address}} — состояние уточняется",
+            "instant": true,
+            "range": false
+          }
+        ],
+        "options": {
+          "textMode": "name",
+          "colorMode": "none",
+          "graphMode": "none"
+        }
+      },
+      {
         "id": 1,
         "type": "timeseries",
         "title": "Трафик на ethernet-1/1",
