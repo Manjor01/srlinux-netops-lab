@@ -9,6 +9,43 @@
     "refresh": "10s",
     "panels": [
       {
+        "id": 4,
+        "type": "timeseries",
+        "title": "Ошибки на ethernet-1/1 за 5 минут",
+        "description": "Каждая точка показывает прирост счётчика за предыдущие 5 минут. RX — приём, TX — передача.",
+        "datasource": { "type": "prometheus", "uid": "beeline-prometheus" },
+        "gridPos": { "x": 0, "y": 14, "w": 24, "h": 8 },
+        "fieldConfig": {
+          "defaults": { "min": 0 },
+          "overrides": []
+      },
+      "targets": [
+       {
+        "refId": "A",
+        "expr": "increase(srl_srl_nokia_interfaces_interface_statistics_in_error_packets{job=\"gnmic\",interface_name=\"ethernet-1/1\"}[5m])",
+        "legendFormat": "{{source}} RX",
+        "range": true,
+        "instant": false
+       },
+       {
+        "refId": "B",
+        "expr": "increase(srl_srl_nokia_interfaces_interface_statistics_out_error_packets{job=\"gnmic\",interface_name=\"ethernet-1/1\"}[5m])",
+        "legendFormat": "{{source}} TX",
+        "range": true,
+        "instant": false
+       }
+     ],
+     "options": {
+       "legend": {
+         "showLegend": true,
+         "displayMode": "table",
+         "placement": "right",
+         "calcs": ["lastNotNull", "max"]
+        },
+        "tooltip": { "mode": "multi", "sort": "none" }
+       }
+     },
+      {
         "id": 2,
         "type": "stat",
         "title": "Состояние порта ethernet-1/1",
