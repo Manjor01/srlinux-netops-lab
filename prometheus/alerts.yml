@@ -1,0 +1,36 @@
+groups:
+  - name: srlinux-netops
+    interval: 10s
+    rules:
+      - alert: SRLinuxInterfaceDown
+        expr: |
+          max by (source, interface_name) (
+            srl_srl_nokia_interfaces_interface_oper_state{
+              job="gnmic", interface_name="ethernet-1/1", oper_state="down"
+            } == 1
+          )
+          unless on (source, interface_name)
+          (
+            srl_srl_nokia_interfaces_interface_oper_state{
+              job="gnmic", interface_name="ethernet-1/1", oper_state="up"
+            } == 1
+          )
+        annotations:
+          summary: '{{ $labels.source }} — интерфейс {{ $labels.interface_name }} в состоянии down'
+
+      - alert: SRLinuxBGPNotEstablished
+        expr: |
+          max by (source, network_instance_name, neighbor_peer_address) (
+            srl_srl_nokia_network_instance_network_instance_protocols_srl_nokia_bgp_bgp_neighbor_session_state{
+              job="gnmic", network_instance_name="default", session_state!=""
+            } == 1
+          )
+          unless on (source, network_instance_name, neighbor_peer_address)
+          (
+            srl_srl_nokia_network_instance_network_instance_protocols_srl_nokia_bgp_bgp_neighbor_session_state{
+              job="gnmic", network_instance_name="default", session_state="established"
+            } == 1
+          )
+        for: 30s
+        annotations:
+          summary: '{{ $labels.source }} — BGP-сосед {{ $labels.neighbor_peer_address }} вне established'
