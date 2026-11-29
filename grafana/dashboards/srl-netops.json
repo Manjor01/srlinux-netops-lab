@@ -9,6 +9,64 @@
     "refresh": "10s",
     "panels": [
       {
+  "id": 5,
+  "type": "timeseries",
+  "title": "Загрузка CPU",
+  "datasource": { "type": "prometheus", "uid": "beeline-prometheus" },
+  "gridPos": { "x": 0, "y": 22, "w": 12, "h": 8 },
+  "fieldConfig": {
+    "defaults": { "unit": "percent", "min": 0, "max": 100 },
+    "overrides": []
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "expr": "srl_srl_nokia_platform_platform_srl_nokia_platform_control_control_srl_nokia_platform_cpu_cpu_total_instant{job=\"gnmic\",subscription_name=\"node-resources\",control_slot=\"A\",cpu_index=\"all\"}",
+      "legendFormat": "{{source}}",
+      "range": true,
+      "instant": false
+    }
+  ],
+  "options": {
+    "legend": {
+      "showLegend": true,
+      "displayMode": "table",
+      "placement": "bottom",
+      "calcs": ["lastNotNull", "max"]
+    },
+    "tooltip": { "mode": "multi", "sort": "none" }
+  }
+},
+{
+  "id": 6,
+  "type": "timeseries",
+  "title": "Использование памяти",
+  "datasource": { "type": "prometheus", "uid": "beeline-prometheus" },
+  "gridPos": { "x": 12, "y": 22, "w": 12, "h": 8 },
+  "fieldConfig": {
+    "defaults": { "unit": "percent", "min": 0, "max": 100 },
+    "overrides": []
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "expr": "srl_srl_nokia_platform_platform_srl_nokia_platform_control_control_srl_nokia_platform_memory_memory_utilization{job=\"gnmic\",subscription_name=\"node-resources\",control_slot=\"A\"}",
+      "legendFormat": "{{source}}",
+      "range": true,
+      "instant": false
+    }
+  ],
+  "options": {
+    "legend": {
+      "showLegend": true,
+      "displayMode": "table",
+      "placement": "bottom",
+      "calcs": ["lastNotNull", "max"]
+    },
+    "tooltip": { "mode": "multi", "sort": "none" }
+  }
+},
+      {
         "id": 4,
         "type": "timeseries",
         "title": "Ошибки на ethernet-1/1 за 5 минут",
