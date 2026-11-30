@@ -1,0 +1,4 @@
+srl1:
+  ethernet-1/1: "eBGP to srl2 (AS 65002)"
+srl2:
+  ethernet-1/1: "eBGP to srl1 (AS 65001)"

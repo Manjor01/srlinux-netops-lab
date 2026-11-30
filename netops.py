@@ -102,11 +102,63 @@ def check_node(name, node, settings, password):
     peer_text = ", ".join(f"{peer}={state}" for peer, state in peers.items())
     return port_text, peer_text, ok
 
+def load_changes(path, nodes):
+    changes = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(changes, dict) or not changes:
+        raise ValueError("В changes.yaml нужны узлы и описания портов")
+
+    for name, ports in changes.items():
+        if name not in nodes:
+            raise ValueError(f"Узел {name!r} отсутствует в inventory")
+        if not isinstance(ports, dict) or not ports:
+            raise ValueError(f"{name}: нужен словарь интерфейсов")
+
+        for port, description in ports.items():
+            if not isinstance(port, str) or not port.strip():
+                raise ValueError(f"{name}: нужно имя интерфейса")
+            if not isinstance(description, str) or not 1 <= len(description) <= 255:
+                raise ValueError(f"{name} {port}: описание должно содержать 1–255 символов")
+
+    return changes
+
+
+def read_description(client, port):
+    target = f"interface[name={port}]"
+    reply = client.get(path=[f"/{target}"], datatype="config", encoding="json_ietf")
+
+    for note in (reply or {}).get("notification", []):
+        prefix = (note.get("prefix") or "").strip("/")
+        for update in note.get("update", []):
+            suffix = (update.get("path") or "").strip("/")
+            full_path = "/".join(part for part in (prefix, suffix) if part)
+            full_path = full_path.removeprefix("srl_nokia-interfaces:")
+
+            data = update.get("val")
+            if not isinstance(data, dict):
+                continue
+            fields = {key.rsplit(":", 1)[-1]: val for key, val in data.items()}
+            if full_path == target or (not full_path and fields.get("name") == port):
+                return fields.get("description")
+
+    raise ValueError(f"Не удалось прочитать конфигурацию интерфейса {port}")
+
+
+def preview_descriptions(name, node, settings, password, ports):
+    with router_client(node["host"], settings, password) as client:
+        for port, wanted in ports.items():
+            current = read_description(client, port)
+            if current == wanted:
+                print(f"{name} {port}: без изменений")
+            else:
+                old = repr(current) if current is not None else "<не задано>"
+                print(f"{name} {port}: {old} -> {wanted!r}")
+
 
 def main():
     parser = argparse.ArgumentParser(description="Управление стендом SR Linux")
-    parser.add_argument("command", choices=["backup", "check"])
+    parser.add_argument("command", choices=["backup", "check", "apply"])
     parser.add_argument("--inventory", type=Path, default=ROOT / "inventory.yaml")
+    parser.add_argument("--changes", type=Path, default=ROOT / "changes.yaml")
     args = parser.parse_args()
 
     password = os.getenv("GNMIC_PASSWORD")
@@ -121,6 +173,9 @@ def main():
             raise ValueError("Секция nodes должна содержать узлы")
         if args.command == "backup":
             BACKUPS.mkdir(mode=0o700, exist_ok=True)
+        elif args.command == "apply":
+            changes = load_changes(args.changes, nodes)
+            print("DRY-RUN")
     except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
         parser.exit(2, f"Ошибка подготовки: {exc}\n")
 
@@ -131,7 +186,10 @@ def main():
     failed = False
     for name, node in nodes.items():
         try:
-            if args.command == "backup":
+            if args.command == "apply":
+                if name in changes:
+                    preview_descriptions(name, node, settings, password, changes[name])
+            elif args.command == "backup":
                 path = backup(name, node["host"], settings, password)
                 print(f"{name}: OK  {path.relative_to(ROOT)}")
             else:
