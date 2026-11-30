@@ -143,23 +143,51 @@ def read_description(client, port):
     raise ValueError(f"Не удалось прочитать конфигурацию интерфейса {port}")
 
 
-def preview_descriptions(name, node, settings, password, ports):
+def apply_descriptions(name, node, settings, password, ports, *, commit=False):
     with router_client(node["host"], settings, password) as client:
+        pending = {}
         for port, wanted in ports.items():
             current = read_description(client, port)
             if current == wanted:
                 print(f"{name} {port}: без изменений")
-            else:
-                old = repr(current) if current is not None else "<не задано>"
-                print(f"{name} {port}: {old} -> {wanted!r}")
+                continue
+
+            old = repr(current) if current is not None else "<не задано>"
+            print(f"{name} {port}: {old} -> {wanted!r}")
+            pending[port] = wanted
+
+        if not commit or not pending:
+            return
+
+        updates = [
+            (f"/interface[name={port}]/description", json.dumps(wanted, ensure_ascii=False))
+            for port, wanted in pending.items()
+        ]
+        client.set(update=updates, encoding="json_ietf")
+
+        for port, wanted in pending.items():
+            actual = read_description(client, port)
+            if actual != wanted:
+                raise RuntimeError(
+                    f"{port}: после Set ожидалось {wanted!r}, получено {actual!r}"
+                )
+            print(f"{name} {port}: записано и проверено")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Управление стендом SR Linux")
+    parser = argparse.ArgumentParser(
+        description="Управление стендом SR Linux", allow_abbrev=False
+    )
     parser.add_argument("command", choices=["backup", "check", "apply"])
     parser.add_argument("--inventory", type=Path, default=ROOT / "inventory.yaml")
     parser.add_argument("--changes", type=Path, default=ROOT / "changes.yaml")
+    parser.add_argument(
+        "--commit", action="store_true", help="Записать описания интерфейсов (для apply)"
+    )
     args = parser.parse_args()
+    if args.commit and args.command != "apply":
+        parser.error("--commit используется только с командой apply")
+
 
     password = os.getenv("GNMIC_PASSWORD")
     if not password:
@@ -175,7 +203,7 @@ def main():
             BACKUPS.mkdir(mode=0o700, exist_ok=True)
         elif args.command == "apply":
             changes = load_changes(args.changes, nodes)
-            print("DRY-RUN")
+            print("COMMIT" if args.commit else "DRY-RUN")
     except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
         parser.exit(2, f"Ошибка подготовки: {exc}\n")
 
@@ -188,7 +216,9 @@ def main():
         try:
             if args.command == "apply":
                 if name in changes:
-                    preview_descriptions(name, node, settings, password, changes[name])
+                    apply_descriptions(
+                        name, node, settings, password, changes[name], commit=args.commit
+                    )
             elif args.command == "backup":
                 path = backup(name, node["host"], settings, password)
                 print(f"{name}: OK  {path.relative_to(ROOT)}")
