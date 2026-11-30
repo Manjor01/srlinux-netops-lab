@@ -1,0 +1,9 @@
+gnmi:
+  port: 57400
+  ca_file: clab-beeline/.tls/ca/ca.pem
+
+nodes:
+  srl1:
+    host: clab-beeline-srl1
+  srl2:
+    host: clab-beeline-srl2

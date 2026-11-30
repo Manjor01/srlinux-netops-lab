@@ -1,1 +1,4 @@
 /clab-beeline/
+/.venv/
+/backups/
+__pycache__/
