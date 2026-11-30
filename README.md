@@ -42,6 +42,7 @@ sudo apt update
 sudo apt install docker-ce docker-ce-cli containerd.io
 sudo systemctl enable --now docker
 hash -r
+sudo apt install docker-ce docker-ce-cli containerd.io docker-compose-plugin
 ```
 
 ### Проверка
@@ -63,6 +64,44 @@ sudo docker -H unix:///var/run/docker.sock run --rm hello-world
 
 После запуска `srl1` видит `srl2` по LLDP на порту `ethernet-1/1`.
 На `srl2` тот же порт показывает соседа `srl1`.
+
+
+## Запуск мониторинга через Docker Compose
+
+Команды выполняются в Bash из корня репозитория после успешного
+`sudo containerlab deploy -t lab.clab.yml`. Containerlab создаёт сеть `clab`
+и сертификат CA в `clab-beeline/.tls/ca/ca.pem`.
+
+Prometheus хранит историю метрик в томе `beeline-prometheus-data`,
+Grafana — свою базу в `beeline-grafana-data`. Оба тома объявлены
+в `compose.yaml` как внешние, поэтому подготавливаем их перед запуском.
+
+```bash
+sudo docker volume create beeline-prometheus-data
+sudo docker volume create beeline-grafana-data
+```
+
+Адреса управления могут измениться при пересоздании стенда. Получаем
+текущие IPv4-адреса из контейнеров `-netns`, подключённых к сети `clab`.
+Для подписок gNMIc вводим пароль пользователя `admin` на SR Linux.
+
+```bash
+SRL1_MGMT=$(sudo docker inspect -f '{{(index .NetworkSettings.Networks "clab").IPAddress}}' clab-beeline-srl1-netns)
+SRL2_MGMT=$(sudo docker inspect -f '{{(index .NetworkSettings.Networks "clab").IPAddress}}' clab-beeline-srl2-netns)
+read -rsp 'Пароль admin на SR Linux: ' GNMIC_PASSWORD
+printf '\n'
+export SRL1_MGMT SRL2_MGMT GNMIC_PASSWORD
+
+sudo --preserve-env=GNMIC_PASSWORD,SRL1_MGMT,SRL2_MGMT docker compose config --quiet &&
+sudo --preserve-env=GNMIC_PASSWORD,SRL1_MGMT,SRL2_MGMT docker compose up -d
+sudo --preserve-env=GNMIC_PASSWORD,SRL1_MGMT,SRL2_MGMT docker compose ps
+```
+
+После запуска `gnmic`, `prometheus` и `grafana` должны перейти в `Up`.
+В [Prometheus Targets](http://127.0.0.1:9090/targets) цель `gnmic`
+должна показать `UP`. В [Grafana](http://127.0.0.1:3000) открой
+**Dashboards → Beeline → SR Linux NetOps Lab** и выбери **Last 15 minutes**.
+На графике трафика должны появиться данные от `srl1` и `srl2`.
 
 
 ## Проверка алертов
