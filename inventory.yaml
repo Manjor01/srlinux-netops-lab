@@ -5,5 +5,9 @@ gnmi:
 nodes:
   srl1:
     host: clab-beeline-srl1
+    interfaces: [ethernet-1/1, lo0]
+    bgp_peers: ["10.0.12.2"]
   srl2:
     host: clab-beeline-srl2
+    interfaces: [ethernet-1/1, lo0]
+    bgp_peers: ["10.0.12.1"]

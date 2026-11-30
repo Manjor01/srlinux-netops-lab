@@ -73,3 +73,19 @@ sudo docker -H unix:///var/run/docker.sock run --rm hello-world
 `tools system configuration confirmed-reject` оба правила вернулись в `Inactive`.
 
 ![Срабатывание алертов интерфейса и BGP на обоих узлах](docs/screenshots/alerts-firing.png)
+
+
+### Проверка отключения и восстановления порта
+
+Команда `python netops.py check` опрашивает оба маршрутизатора по gNMI.
+Для проверки я временно отключил `ethernet-1/1` на `srl1`, затем откатил изменение.
+Интерфейс `lo0` оставался `up` на обоих узлах во всех четырёх проверках.
+
+| Момент проверки | srl1 — порт / eBGP | srl2 — порт / eBGP | Код выхода |
+|---|---|---|---:|
+| До отключения | up / established | up / established | 0 |
+| Порт отключён на srl1 | down / active | down / active | 1 |
+| После отката, пока BGP восстанавливался | up / active | up / established | 1 |
+| После восстановления соседства | up / established | up / established | 0 |
+
+![Вывод netops.py check до отключения порта, во время отказа и после восстановления](docs/screenshots/netops-check.png)

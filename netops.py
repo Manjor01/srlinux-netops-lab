@@ -13,19 +13,23 @@ ROOT = Path(__file__).resolve().parent
 BACKUPS = ROOT / "backups"
 
 
-def backup(name, host, settings, password):
-    if not isinstance(name, str) or not name or Path(name).name != name:
-        raise ValueError("Некорректное имя узла в inventory")
-
+def router_client(host, settings, password):
     deadlines = {"methodConfig": [{"name": [{}], "timeout": "15s"}]}
-    with gNMIclient(
+    return gNMIclient(
         target=(host, int(settings["port"])),
         username=os.getenv("GNMIC_USERNAME", "admin"),
         password=password,
         path_cert=str(ROOT / settings["ca_file"]),
         gnmi_timeout=8,
         grpc_options=[("grpc.service_config", json.dumps(deadlines))],
-    ) as client:
+    )
+
+
+def backup(name, host, settings, password):
+    if not isinstance(name, str) or not name or Path(name).name != name:
+        raise ValueError("Некорректное имя узла в inventory")
+
+    with router_client(host, settings, password) as client:
         reply = client.get(path=["/"], datatype="config", encoding="json_ietf")
 
     updates = [
@@ -46,9 +50,62 @@ def backup(name, host, settings, password):
     return path
 
 
+def read_state(client, name, path):
+    leaf = path.rsplit("/", 1)[-1]
+    try:
+        reply = client.get(path=[path], datatype="state", encoding="json_ietf")
+    except Exception as exc:
+        print(f"{name} {path}: {str(exc) or type(exc).__name__}", file=sys.stderr)
+        return "unknown"
+
+    values = []
+    for note in (reply or {}).get("notification", []):
+        for update in note.get("update", []):
+            value = update.get("val")
+            if isinstance(value, dict):
+                for key, field in value.items():
+                    field_name = key.rsplit("/", 1)[-1].rsplit(":", 1)[-1]
+                    if field_name == leaf:
+                        values.append(field)
+            elif value is not None:
+                values.append(value)
+    if len(values) == 1 and isinstance(values[0], str) and values[0]:
+        return values[0].rsplit(":", 1)[-1]
+    return "unknown"
+
+
+def check_node(name, node, settings, password):
+    for key in ("interfaces", "bgp_peers"):
+        items = node.get(key)
+        if not isinstance(items, list) or not items:
+            raise ValueError(f"В inventory нужен непустой список {key}")
+        if not all(isinstance(item, str) and item.strip() for item in items):
+            raise ValueError(f"В списке {key} нужны непустые строки")
+
+    interfaces = {}
+    peers = {}
+    with router_client(node["host"], settings, password) as client:
+        for port in node["interfaces"]:
+            path = f"/interface[name={port}]/oper-state"
+            interfaces[port] = read_state(client, name, path)
+        for peer in node["bgp_peers"]:
+            path = (
+                "/network-instance[name=default]/protocols/bgp"
+                f"/neighbor[peer-address={peer}]/session-state"
+            )
+            peers[peer] = read_state(client, name, path)
+
+    ok = all(state == "up" for state in interfaces.values()) and all(
+        state == "established" for state in peers.values()
+    )
+    port_text = ", ".join(f"{port}={state}" for port, state in interfaces.items())
+    peer_text = ", ".join(f"{peer}={state}" for peer, state in peers.items())
+    return port_text, peer_text, ok
+
+
 def main():
     parser = argparse.ArgumentParser(description="Управление стендом SR Linux")
-    parser.add_argument("command", choices=["backup"])
+    parser.add_argument("command", choices=["backup", "check"])
     parser.add_argument("--inventory", type=Path, default=ROOT / "inventory.yaml")
     args = parser.parse_args()
 
@@ -62,16 +119,29 @@ def main():
         settings = inventory["gnmi"]
         if not isinstance(nodes, dict) or not nodes:
             raise ValueError("Секция nodes должна содержать узлы")
-        BACKUPS.mkdir(mode=0o700, exist_ok=True)
+        if args.command == "backup":
+            BACKUPS.mkdir(mode=0o700, exist_ok=True)
     except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
         parser.exit(2, f"Ошибка подготовки: {exc}\n")
+
+    row = "{:<8} | {:<32} | {:<28} | {}"
+    if args.command == "check":
+        print(row.format("Узел", "Интерфейсы", "BGP (default)", "Итог"))
 
     failed = False
     for name, node in nodes.items():
         try:
-            path = backup(name, node["host"], settings, password)
-            print(f"{name}: OK  {path.relative_to(ROOT)}")
+            if args.command == "backup":
+                path = backup(name, node["host"], settings, password)
+                print(f"{name}: OK  {path.relative_to(ROOT)}")
+            else:
+                ports, peers, ok = check_node(name, node, settings, password)
+                print(row.format(name, ports, peers, "OK" if ok else "FAIL"))
+                if not ok:
+                    failed = True
         except Exception as exc:
+            if args.command == "check":
+                print(row.format(name, "unknown", "unknown", "FAIL"))
             print(f"{name}: FAIL  {str(exc) or type(exc).__name__}", file=sys.stderr)
             failed = True
     return int(failed)
