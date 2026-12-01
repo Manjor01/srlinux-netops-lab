@@ -38,6 +38,19 @@ subscriptions:
       - "/platform/control[slot=*]/memory/utilization"
 
 
+processors:
+  current-state:
+    event-jq:
+      expression: |
+        [ .[] | . as $event | .,
+          (.values | to_entries[] |
+           select(.key | endswith("/oper-state") or endswith("/session-state")) |
+           . as $leaf | $event |
+           .values = (if ($leaf.key | endswith("/oper-state"))
+                      then {"interface_down": (if $leaf.value == "down" then 1 else 0 end)}
+                      else {"bgp_established": (if $leaf.value == "established" then 1 else 0 end)}
+                      end)) ]
+
 outputs:
   prom-export:
     type: prometheus
@@ -45,3 +58,4 @@ outputs:
     path: /metrics
     metric-prefix: srl
     strings-as-labels: true
+    event-processors: [current-state]
