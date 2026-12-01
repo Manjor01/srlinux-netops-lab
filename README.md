@@ -39,6 +39,11 @@ Signed-By: /etc/apt/keyrings/docker.asc
 EOF
 
 sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin git python3-venv
+sudo systemctl enable --now docker
+hash -r
+
+sudo apt update
 sudo apt install docker-ce docker-ce-cli containerd.io
 sudo systemctl enable --now docker
 hash -r
@@ -60,7 +65,27 @@ sudo docker -H unix:///var/run/docker.sock run --rm hello-world
 ## Запуск и проверка топологии
 
 Стенд проверен с Containerlab 0.83.0 и образом `ghcr.io/nokia/srlinux:25.10.1`.
-Команда запуска — `sudo containerlab deploy -t lab.clab.yml`.
+На чистой Ubuntu после установки Docker выполни:
+
+```bash
+curl -fsSL https://get.containerlab.dev -o /tmp/install-containerlab.sh &&
+sudo bash /tmp/install-containerlab.sh -v 0.83.0
+containerlab version --short
+
+git clone https://github.com/Manjor01/srlinux-netops-lab.git
+cd srlinux-netops-lab
+sudo containerlab deploy -t lab.clab.yml
+```
+
+После запуска проверь соседство eBGP и связь между loopback-адресами:
+
+```bash
+sudo docker exec clab-beeline-srl1 sr_cli 'show network-instance default protocols bgp neighbor'
+sudo docker exec clab-beeline-srl1 sr_cli 'ping 10.255.0.2 network-instance default -I 10.255.0.1 -c 3'
+```
+
+На `srl1` сосед `10.0.12.2` должен перейти в `established`.
+При проверке стенда `srl1` получил три ответа из трёх от `10.255.0.2`.
 
 После запуска `srl1` видит `srl2` по LLDP на порту `ethernet-1/1`.
 На `srl2` тот же порт показывает соседа `srl1`.
@@ -123,6 +148,45 @@ sudo --preserve-env=GNMIC_PASSWORD,SRL1_MGMT,SRL2_MGMT docker compose ps
 
 ![Срабатывание алертов интерфейса и BGP на обоих узлах](docs/screenshots/alerts-firing.png)
 
+## Автоматизация по gNMI
+
+`netops.py` подключается к маршрутизаторам напрямую по gNMI через TLS.
+Я выбрал `pygnmi`, потому что через один клиент можно прочитать конфигурацию
+и состояние узла операцией `Get`, а затем изменить описание порта операцией `Set`.
+Список узлов, интерфейсов и BGP-соседей находится в `inventory.yaml`.
+Желаемые описания портов заданы в `changes.yaml`.
+
+В корне репозитория создай Python-окружение и установи зависимости:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python netops.py --help
+```
+
+Скрипт использует переменную `GNMIC_PASSWORD`. Если она уже экспортирована
+при запуске мониторинга, можно сразу выполнять команды. В новом терминале
+активируй `.venv` и введи пароль пользователя `admin` на SR Linux:
+
+```bash
+read -rsp 'Пароль admin на SR Linux: ' GNMIC_PASSWORD
+printf '\n'
+export GNMIC_PASSWORD
+```
+
+| Команда | Результат |
+|---|---|
+| `python netops.py check` | Показывает состояния интерфейсов и BGP-соседей по каждому узлу. Код `0` означает, что все проверки прошли. При хотя бы одном `FAIL` код равен `1`. |
+| `python netops.py backup` | Сохраняет конфигурацию каждого доступного узла в `backups/<узел>_<время UTC>.json`. При ошибке на одном узле продолжает работу с остальными. |
+| `python netops.py apply` | Показывает текущие и желаемые описания портов в режиме dry-run. |
+| `python netops.py apply --commit` | Записывает изменившиеся описания и повторно читает их с маршрутизатора для проверки. При повторном запуске с тем же YAML выводит «без изменений». |
+
+При разработке `apply` первая версия скрипта не находила `ethernet-1/1`.
+Я проверил ответ `Get` и увидел в пути префикс модуля `srl_nokia-interfaces:`.
+В `read_description()` скрипт учитывает этот префикс при сравнении пути.
+После исправления dry-run показал изменения для обоих узлов, а сравнение
+конфигураций до и после подтвердило, что описания при dry-run не изменились.
 
 ### Проверка отключения и восстановления порта
 
