@@ -26,8 +26,6 @@ Prometheus хранит метрики и проверяет два правил
 
 ### Установка на Ubuntu 24.04
 
-### Установка на Ubuntu 24.04
-
 ```bash
 sudo apt update
 sudo apt install -y ca-certificates curl
