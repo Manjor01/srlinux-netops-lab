@@ -6,7 +6,10 @@
 ## Среда
 
 Ubuntu 24.04 LTS запущена в WSL2 на Windows.
-Первый этап — проверить обмен маршрутами между двумя узлами.
+Реализованы все пять обязательных пунктов ТЗ. Два маршрутизатора SR Linux
+обмениваются loopback-маршрутами по eBGP. gNMIc собирает телеметрию,
+Prometheus хранит метрики и проверяет два правила алертов, Grafana показывает
+состояние стенда. Скрипт `netops.py` поддерживает команды `backup`, `check` и `apply`.
 
 ## План адресации
 
@@ -20,6 +23,8 @@ Ubuntu 24.04 LTS запущена в WSL2 на Windows.
 
 Проверено на Ubuntu 24.04.5 LTS (WSL2, amd64) с Docker Engine 29.10.1.
 Для дистрибутива Ubuntu-24.04 интеграция Docker Desktop выключена.
+
+### Установка на Ubuntu 24.04
 
 ### Установка на Ubuntu 24.04
 
@@ -42,12 +47,6 @@ sudo apt update
 sudo apt install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin git python3-venv
 sudo systemctl enable --now docker
 hash -r
-
-sudo apt update
-sudo apt install docker-ce docker-ce-cli containerd.io
-sudo systemctl enable --now docker
-hash -r
-sudo apt install docker-ce docker-ce-cli containerd.io docker-compose-plugin
 ```
 
 ### Проверка
@@ -127,6 +126,13 @@ sudo --preserve-env=GNMIC_PASSWORD,SRL1_MGMT,SRL2_MGMT docker compose ps
 должна показать `UP`. В [Grafana](http://127.0.0.1:3000) открой
 **Dashboards → Beeline → SR Linux NetOps Lab** и выбери **Last 15 minutes**.
 На графике трафика должны появиться данные от `srl1` и `srl2`.
+
+Для проверки первого запуска я запустил отдельные экземпляры Prometheus и Grafana
+с пустыми томами и конфигурациями из свежего клона репозитория. Источником
+телеметрии служил работающий gNMIc. В Prometheus цель `gnmic` перешла в `UP`.
+При первом входе в Grafana источник данных `Prometheus` и дашборд
+`SR Linux NetOps Lab` в папке `Beeline` уже были доступны. На дашборде
+появились свежие данные от `srl1` и `srl2`.
 
 ### Дашборд Grafana и проверка трафика
 
