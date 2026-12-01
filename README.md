@@ -103,6 +103,16 @@ sudo --preserve-env=GNMIC_PASSWORD,SRL1_MGMT,SRL2_MGMT docker compose ps
 **Dashboards → Beeline → SR Linux NetOps Lab** и выбери **Last 15 minutes**.
 На графике трафика должны появиться данные от `srl1` и `srl2`.
 
+### Дашборд Grafana и проверка трафика
+
+![Трафик, состояние портов и eBGP на обоих маршрутизаторах](docs/screenshots/grafana-dashboard.png)
+
+С loopback-адреса `srl1` отправлены 60 ICMP-запросов на loopback `srl2`
+с интервалом 1 секунда и полезной нагрузкой 1000 байт. Получены все 60 ответов.
+Во время проверки скорость на `ethernet-1/1` выросла примерно до 8 кбит/с,
+а после завершения вернулась к фоновому уровню.
+
+![Изменение трафика на ethernet-1/1 во время ping](docs/screenshots/ping-traffic.png)
 
 ## Проверка алертов
 
